@@ -1,1 +1,138 @@
 @import "tailwindcss";
+
+:root {
+  --brume-a: #e6efe9;
+  --brume-b: #dbe7ee;
+  --pasture: #2e7d5b;
+  --pasture-deep: #24654a;
+  --yolk: #f5b83d;
+  --comb: #d9453d;
+  --ink: #1e2b28;
+  --wool: #5b6b66;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  color: var(--ink);
+  background: linear-gradient(135deg, var(--brume-a), var(--brume-b)) fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* La matière : du verre dépoli */
+.glass {
+  background: rgba(255, 255, 255, 0.58);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 10px 32px -12px rgba(30, 60, 50, 0.22);
+}
+
+.glass-deep {
+  background: rgba(255, 255, 255, 0.46);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  backdrop-filter: blur(30px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 18px 48px -16px rgba(30, 60, 50, 0.3);
+}
+
+.text-wool {
+  color: var(--wool);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Boutons */
+.btn-primary {
+  background: var(--pasture);
+  color: #fff;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 6px 16px -8px rgba(46, 125, 91, 0.8);
+  transition: background-color 0.15s, transform 0.15s;
+}
+.btn-primary:hover {
+  background: var(--pasture-deep);
+}
+.btn-primary:active {
+  transform: scale(0.98);
+}
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-quiet {
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(30, 43, 40, 0.12);
+  color: var(--ink);
+  transition: background-color 0.15s;
+}
+.btn-quiet:hover {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+/* Champs de formulaire */
+.field {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(30, 43, 40, 0.15);
+  color: var(--ink);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.field:focus {
+  outline: none;
+  border-color: var(--pasture);
+  box-shadow: 0 0 0 4px rgba(46, 125, 91, 0.18);
+}
+
+/* Pastilles d'état */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.pill-ok {
+  background: rgba(46, 125, 91, 0.14);
+  color: #1f5c42;
+}
+.pill-soon {
+  background: rgba(245, 184, 61, 0.28);
+  color: #7a5300;
+}
+.pill-late {
+  background: rgba(217, 69, 61, 0.14);
+  color: #a3302a;
+}
+.pill-idle {
+  background: rgba(30, 43, 40, 0.08);
+  color: var(--wool);
+}
+
+:focus-visible {
+  outline: 2px solid var(--pasture);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
