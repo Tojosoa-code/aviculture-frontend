@@ -13,3 +13,7 @@ export function formatJour(jour: string): string {
     year: 'numeric',
   })
 }
+
+export function pluriel(n: number, mot: string): string {
+  return `${n} ${mot}${n > 1 ? 's' : ''}`
+}

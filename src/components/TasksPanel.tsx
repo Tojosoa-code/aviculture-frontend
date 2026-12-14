@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { joursEntre, parseJour } from '../lib/dates'
-import { formatNombre } from '../lib/format'
+import { formatNombre, pluriel } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
 import type { Collection, DashboardStats, Lot, Vaccination } from '../types'
 
@@ -13,25 +13,21 @@ interface Tache {
   to?: string
 }
 
-function pluriel(n: number, mot: string): string {
-  return `${n} ${mot}${n > 1 ? 's' : ''}`
-}
-
 function Ligne({ tache }: { tache: Tache }) {
   const contenu = (
     <>
-      <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: tache.couleur }} />
+      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: tache.couleur }} />
       <span className="min-w-0">
-        <span className="block text-sm font-medium">{tache.titre}</span>
+        <span className="block text-[13px] font-medium">{tache.titre}</span>
         <span className="block text-xs text-wool">{tache.detail}</span>
       </span>
     </>
   )
 
-  const classes = 'flex items-start gap-3 rounded-2xl bg-white/55 p-3'
+  const classes = 'flex items-start gap-2.5 rounded-lg bg-[#1e2b28]/[0.04] p-2.5'
 
   return tache.to ? (
-    <Link to={tache.to} className={`${classes} transition-colors hover:bg-white/85`}>
+    <Link to={tache.to} className={`${classes} transition-colors hover:bg-[#1e2b28]/[0.08]`}>
       {contenu}
     </Link>
   ) : (
@@ -63,13 +59,16 @@ export function TasksPanel({ stats, lot }: { stats: DashboardStats | null; lot?:
   ]
 
   return (
-    <aside className="glass rounded-3xl p-5">
-      <h2 className="text-base font-semibold">À traiter maintenant</h2>
+    <aside className="surface rounded-xl p-4">
+      <div className="flex items-center justify-between">
+        <h2 className="t-section">À traiter maintenant</h2>
+        {taches.length > 0 && <span className="pill pill-idle">{taches.length}</span>}
+      </div>
 
       {taches.length === 0 ? (
-        <p className="mt-4 text-sm text-wool">Rien d’urgent. Votre exploitation est à jour.</p>
+        <p className="mt-3 text-[13px] text-wool">Rien d’urgent. Votre exploitation est à jour.</p>
       ) : (
-        <ul className="mt-4 space-y-2">
+        <ul className="mt-3 space-y-1.5">
           {taches.map((tache) => (
             <li key={tache.id}>
               <Ligne tache={tache} />

@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { Backdrop } from '../components/Backdrop'
-import { EggMark } from '../components/EggMark'
+import { HenMark } from '../components/HenMark'
 import { Seo } from '../components/Seo'
 import { ApiError } from '../lib/api'
 
@@ -54,7 +54,7 @@ export function LoginPage() {
       <div className="mx-auto grid min-h-screen max-w-6xl items-center gap-10 px-4 py-8 lg:grid-cols-2">
         <div className="hidden lg:block">
           <Link to="/" className="inline-flex items-center gap-2.5">
-            <EggMark className="h-10 w-10" />
+            <HenMark className="h-10 w-10" />
             <span className="text-xl font-semibold tracking-tight">Aviculture</span>
           </Link>
 
@@ -73,7 +73,7 @@ export function LoginPage() {
         </div>
 
         <div className="glass-deep mx-auto w-full max-w-sm rounded-3xl p-6 sm:p-8">
-          <EggMark className="h-10 w-10 lg:hidden" />
+          <HenMark className="h-10 w-10 lg:hidden" />
           <h1 className="mt-4 text-2xl font-semibold tracking-tight lg:mt-0">Reprenez le contrôle.</h1>
           <p className="mt-1 text-sm text-wool">Connectez-vous à votre exploitation.</p>
 

@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { Backdrop } from '../components/Backdrop'
-import { EggMark } from '../components/EggMark'
+import { HenMark } from '../components/HenMark'
 import { Seo } from '../components/Seo'
 import { TimelinePreview } from '../components/TimelinePreview'
 
@@ -69,7 +69,7 @@ export function LandingPage() {
 
       <header className="glass-deep sticky top-3 z-30 mx-auto mt-3 flex w-[calc(100%-1.5rem)] max-w-6xl items-center justify-between rounded-2xl px-4 py-2.5">
         <Link to="/" className="flex items-center gap-2">
-          <EggMark className="h-7 w-7" />
+          <HenMark className="h-7 w-7" />
           <span className="font-semibold tracking-tight">Aviculture</span>
         </Link>
 

@@ -1,4 +1,4 @@
-export function EggMark({ className = 'h-8 w-8' }: { className?: string }) {
+export function HenMark({ className = 'h-8 w-8' }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
       <defs>

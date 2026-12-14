@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { Syringe } from 'lucide-react'
 import { ETAT_VACCINATION } from '../lib/vaccination'
 import type { EtatVaccination } from '../types'
+import { HenMark } from './HenMark'
 
 export interface PointVaccin {
   id: number | string
@@ -17,6 +19,8 @@ interface Props {
   fin: string
 }
 
+const DUREE_VAGUE_MS = 900
+
 export function LotTimeline({ total, jour, points, debut, fin }: Props) {
   const [pret, setPret] = useState(false)
 
@@ -25,7 +29,8 @@ export function LotTimeline({ total, jour, points, debut, fin }: Props) {
     return () => cancelAnimationFrame(image)
   }, [])
 
-  const progression = (jour / total) * 100
+  const position = (valeur: number) => `${Math.min(Math.max((valeur / total) * 100, 0), 100)}%`
+  const jours = Array.from({ length: total + 1 }, (_, i) => i)
 
   const comptes = points.reduce<Partial<Record<EtatVaccination, number>>>((acc, p) => {
     acc[p.etat] = (acc[p.etat] ?? 0) + 1
@@ -33,52 +38,61 @@ export function LotTimeline({ total, jour, points, debut, fin }: Props) {
   }, {})
 
   return (
-    <div>
-      <div className="relative mt-14 px-1">
-        <div className="relative h-3 rounded-full bg-[#1e2b28]/10">
+    <div className="mt-6">
+      <div className="px-3">
+        <div className="relative h-14">
           <div
-            className="h-full rounded-full motion-safe:transition-[width] motion-safe:duration-1000 motion-safe:ease-out"
-            style={{
-              width: pret ? `${progression}%` : '0%',
-              background: 'linear-gradient(90deg, #7cc59b, var(--pasture))',
-            }}
-          />
-
-          {points.map((p) => (
-            <div
-              key={p.id}
-              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-              style={{ left: `${Math.min((p.jour / total) * 100, 100)}%` }}
-              title={p.titre}
-            >
-              <span
-                className="block h-4 w-4 rounded-full border-2 border-white shadow"
-                style={{ background: ETAT_VACCINATION[p.etat].color }}
-              />
-              <span className="num absolute left-1/2 top-6 -translate-x-1/2 text-xs text-wool">
-                J{p.jour}
-              </span>
-            </div>
-          ))}
-
-          <div
-            className="absolute bottom-full mb-2 flex -translate-x-1/2 flex-col items-center motion-safe:transition-[left] motion-safe:duration-1000 motion-safe:ease-out"
-            style={{ left: pret ? `${progression}%` : '0%' }}
+            className="absolute bottom-0 flex -translate-x-1/2 flex-col items-center motion-safe:transition-[left] motion-safe:duration-1000 motion-safe:ease-out"
+            style={{ left: pret ? position(jour) : '0%' }}
           >
-            <span className="rounded-full bg-[#1e2b28] px-3 py-1 text-xs font-semibold text-white shadow-lg">
+            <span className="num mb-1 whitespace-nowrap rounded-md bg-[#1e2b28] px-1.5 py-0.5 text-xs font-medium text-white">
               Jour {jour}
             </span>
-            <span className="block h-2 w-0.5 bg-[#1e2b28]" />
+            <HenMark className="h-6 w-6" />
           </div>
         </div>
 
-        <div className="mt-10 flex justify-between text-xs text-wool">
-          <span>{debut}</span>
-          <span>{fin}</span>
+        <div className="relative h-6">
+          {jours.map((i) => (
+            <span
+              key={i}
+              className="absolute bottom-0 w-[2px] -translate-x-1/2 rounded-full motion-safe:transition-colors motion-safe:duration-300"
+              style={{
+                left: position(i),
+                height: i === jour ? '24px' : i % 7 === 0 ? '16px' : '10px',
+                background: pret && i <= jour ? 'var(--pasture)' : 'rgba(30,43,40,0.16)',
+                transitionDelay: `${(i / total) * DUREE_VAGUE_MS}ms`,
+              }}
+            />
+          ))}
+        </div>
+
+        <div className="relative mt-2 h-11">
+          {points.map((p) => (
+            <div
+              key={p.id}
+              className="absolute top-0 flex -translate-x-1/2 flex-col items-center gap-1"
+              style={{ left: position(p.jour) }}
+              title={p.titre}
+            >
+              <span
+                className="grid h-[18px] w-[18px] place-items-center rounded-full border-2 border-white text-white shadow-sm"
+                style={{ background: ETAT_VACCINATION[p.etat].color }}
+              >
+                <Syringe className="h-2.5 w-2.5" aria-hidden="true" />
+              </span>
+              <span className="num text-xs text-wool">J{p.jour}</span>
+            </div>
+          ))}
         </div>
       </div>
 
-      <div className="mt-5 flex flex-wrap gap-2">
+      <div className="mt-1 flex justify-between text-xs text-wool">
+        <span>{debut}</span>
+        <span>{fin}</span>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
         {(Object.keys(ETAT_VACCINATION) as EtatVaccination[])
           .filter((etat) => comptes[etat])
           .map((etat) => (

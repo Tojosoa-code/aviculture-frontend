@@ -1,96 +1,169 @@
-import { Package, Syringe, Wheat } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Package, Search, Syringe, Wheat } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { Seo } from '../components/Seo'
 import { formatNombre } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
 import type { Collection, Intrant } from '../types'
-import { Seo } from '../components/Seo'
 
 const ICONES: Record<string, LucideIcon> = {
   aliment: Wheat,
   vaccin: Syringe,
 }
 
-function StockCard({ intrant }: { intrant: Intrant }) {
-  const Icone = ICONES[intrant.categorie] ?? Package
+const COLONNES = 'md:grid-cols-[minmax(0,1.7fr)_7rem_minmax(0,1.2fr)_8.5rem]'
+
+function estCritique(intrant: Intrant): boolean {
+  return intrant.quantite_disponible <= intrant.seuil_minimum
+}
+
+function Niveau({ intrant }: { intrant: Intrant }) {
   const quantite = intrant.quantite_disponible
   const seuil = intrant.seuil_minimum
-  const critique = quantite <= seuil
   const echelle = Math.max(seuil * 2, quantite, 1)
-  const remplissage = (quantite / echelle) * 100
-  const repere = (seuil / echelle) * 100
 
   return (
-    <article className="glass rounded-2xl p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/70 text-[#24654a]">
-            <Icone className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <h2 className="font-semibold leading-tight">{intrant.nom}</h2>
-            <p className="text-xs capitalize text-wool">{intrant.categorie}</p>
-          </div>
-        </div>
-        <span className={`pill ${critique ? 'pill-late' : 'pill-ok'}`}>
-          {critique ? 'Sous le seuil' : 'Stock normal'}
-        </span>
-      </div>
-
-      <p className="num mt-4 text-2xl font-semibold">
-        {formatNombre(quantite)} <span className="text-base font-medium text-wool">{intrant.unite}</span>
-      </p>
-
-      <div className="relative mt-3 h-2.5 rounded-full bg-[#1e2b28]/10">
+    <div>
+      <div className="relative h-1.5 rounded-full bg-[#1e2b28]/10">
         <div
           className="h-full rounded-full"
           style={{
-            width: `${remplissage}%`,
-            background: critique ? 'var(--comb)' : 'var(--pasture)',
+            width: `${(quantite / echelle) * 100}%`,
+            background: estCritique(intrant) ? 'var(--comb)' : 'var(--pasture)',
           }}
         />
         <span
-          className="absolute -top-1 h-[18px] w-0.5 bg-[#1e2b28]/70"
-          style={{ left: `${repere}%` }}
           aria-hidden="true"
+          className="absolute -top-[3px] h-3 w-px bg-[#1e2b28]/60"
+          style={{ left: `${(seuil / echelle) * 100}%` }}
         />
       </div>
-      <p className="mt-2 text-xs text-wool">
-        Seuil d’alerte : {formatNombre(seuil)} {intrant.unite}
+      <p className="mt-1.5 text-xs text-wool">
+        Seuil : {formatNombre(seuil)} {intrant.unite}
       </p>
-    </article>
+    </div>
+  )
+}
+
+function Ligne({ intrant }: { intrant: Intrant }) {
+  const Icone = ICONES[intrant.categorie] ?? Package
+  const critique = estCritique(intrant)
+
+  return (
+    <li
+      className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-[#1e2b28]/[0.025] md:gap-y-0 ${COLONNES}`}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#1e2b28]/[0.05] text-[#24654a]">
+          <Icone className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 leading-tight">
+          <p className="truncate text-sm font-medium">{intrant.nom}</p>
+          <p className="text-xs capitalize text-wool">{intrant.categorie}</p>
+        </div>
+      </div>
+
+      <div className="md:order-4">
+        <span className={`pill ${critique ? 'pill-late' : 'pill-ok'}`}>
+          {critique ? 'Sous le seuil' : 'Normal'}
+        </span>
+      </div>
+
+      <p className="num col-span-2 text-sm md:order-2 md:col-span-1">
+        <span className="font-medium">{formatNombre(intrant.quantite_disponible)}</span>{' '}
+        <span className="text-wool">{intrant.unite}</span>
+      </p>
+
+      <div className="col-span-2 md:order-3 md:col-span-1">
+        <Niveau intrant={intrant} />
+      </div>
+    </li>
   )
 }
 
 export function StocksPage() {
   const { data, error, loading } = useApiData<Collection<Intrant>>('/intrants')
+  const [recherche, setRecherche] = useState('')
+  const [seulementCritiques, setSeulementCritiques] = useState(false)
+
+  const intrants = useMemo(() => data?.data ?? [], [data])
+  const nombreCritiques = intrants.filter(estCritique).length
+
+  const visibles = useMemo(() => {
+    const terme = recherche.trim().toLowerCase()
+
+    return intrants.filter(
+      (intrant) =>
+        (!terme || intrant.nom.toLowerCase().includes(terme)) &&
+        (!seulementCritiques || estCritique(intrant)),
+    )
+  }, [intrants, recherche, seulementCritiques])
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <Seo title="Stocks | Aviculture" noindex />
+
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Stocks</h1>
-        <p className="mt-1 text-sm text-wool">Chaque sortie est vérifiée. Aucune ne passe si elle dépasse ce qu’il reste.</p>
+        <h1 className="t-page">Stocks</h1>
+        <p className="t-small mt-1 text-wool">Chaque sortie est vérifiée avant d’être enregistrée.</p>
       </header>
 
-      {loading && <div className="glass h-32 animate-pulse rounded-2xl" />}
-
       {error && (
-        <p role="alert" className="pill-late rounded-xl px-3.5 py-2.5 text-sm font-medium">
+        <p role="alert" className="pill-late rounded-lg px-3 py-2 text-[13px] font-medium">
           {error}
         </p>
       )}
 
-      {data && data.data.length === 0 && (
-        <div className="glass rounded-2xl p-6 text-sm text-wool">Aucun intrant enregistré.</div>
-      )}
-
-      {data && (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {data.data.map((intrant) => (
-            <StockCard key={intrant.id} intrant={intrant} />
-          ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[12rem] flex-1 sm:max-w-xs">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-wool"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={recherche}
+            onChange={(e) => setRecherche(e.target.value)}
+            placeholder="Rechercher un intrant"
+            aria-label="Rechercher un intrant"
+            className="field rounded-lg py-1.5 pl-8 pr-3 text-[13px]"
+          />
         </div>
-      )}
+
+        <div className="seg" role="group" aria-label="Filtrer les intrants">
+          <button type="button" aria-pressed={!seulementCritiques} onClick={() => setSeulementCritiques(false)}>
+            Tous
+          </button>
+          <button type="button" aria-pressed={seulementCritiques} onClick={() => setSeulementCritiques(true)}>
+            Sous le seuil{nombreCritiques > 0 ? ` (${nombreCritiques})` : ''}
+          </button>
+        </div>
+      </div>
+
+      <div className="surface overflow-hidden rounded-xl">
+        <div
+          className={`hidden gap-3 border-b border-[rgba(30,43,40,0.08)] px-4 py-2 text-xs font-medium text-wool md:grid ${COLONNES}`}
+        >
+          <span>Intrant</span>
+          <span>Quantité</span>
+          <span>Niveau</span>
+          <span>Statut</span>
+        </div>
+
+        {loading && <div className="h-24 animate-pulse bg-[#1e2b28]/[0.03]" />}
+
+        {!loading && visibles.length === 0 && (
+          <p className="px-4 py-8 text-center text-[13px] text-wool">
+            {intrants.length === 0 ? 'Aucun intrant enregistré.' : 'Aucun intrant ne correspond.'}
+          </p>
+        )}
+
+        <ul className="divide-line">
+          {visibles.map((intrant) => (
+            <Ligne key={intrant.id} intrant={intrant} />
+          ))}
+        </ul>
+      </div>
     </div>
   )
 }
