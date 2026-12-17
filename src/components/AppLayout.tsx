@@ -4,7 +4,7 @@ import { LogOut } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { prefetchEssentiel } from '../lib/queries'
-import { navigation } from '../navigation'
+import { navigationPour } from '../navigation'
 import type { Role } from '../types'
 import { Backdrop } from './Backdrop'
 import { HenMark } from './HenMark'
@@ -22,6 +22,8 @@ export function AppLayout() {
   useEffect(() => {
     prefetchEssentiel(queryClient)
   }, [queryClient])
+
+  const liens = navigationPour(user?.role)
 
   const initiale = (user?.exploitation ?? user?.name ?? 'A').charAt(0).toUpperCase()
 
@@ -49,15 +51,16 @@ export function AppLayout() {
           </div>
 
           <nav aria-label="Navigation principale" className="flex flex-1 flex-col gap-0.5">
-            {navigation.map(({ to, label, icon: Icone, end }) => (
+            {liens.map(({ to, label, icon: Icone, end }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={end}
                 className={({ isActive }) =>
-                  `flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors ${isActive
-                    ? 'bg-white/85 text-[#24654a] shadow-[0_0_0_1px_rgba(30,43,40,0.08)]'
-                    : 'text-wool hover:bg-[#1e2b28]/[0.05]'
+                  `flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
+                    isActive
+                      ? 'bg-white/85 text-[#24654a] shadow-[0_0_0_1px_rgba(30,43,40,0.08)]'
+                      : 'text-wool hover:bg-[#1e2b28]/[0.05]'
                   }`
                 }
               >
@@ -89,15 +92,16 @@ export function AppLayout() {
 
       <nav
         aria-label="Navigation principale"
-        className="chrome chrome-dock fixed inset-x-3 bottom-3 z-20 flex items-center justify-around rounded-2xl p-1.5 md:hidden"
+        className="chrome chrome-dock fixed inset-x-3 bottom-3 z-20 flex items-center gap-1 overflow-x-auto rounded-2xl p-1.5 md:hidden"
       >
-        {navigation.map(({ to, short, icon: Icone, end }) => (
+        {liens.map(({ to, short, icon: Icone, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             className={({ isActive }) =>
-              `flex min-w-[4rem] flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[11px] font-medium ${isActive ? 'bg-white/85 text-[#24654a]' : 'text-wool'
+              `flex min-w-[3.75rem] flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px] font-medium ${
+                isActive ? 'bg-white/85 text-[#24654a]' : 'text-wool'
               }`
             }
           >
@@ -107,7 +111,7 @@ export function AppLayout() {
         ))}
         <button
           onClick={logout}
-          className="text-wool flex min-w-[4rem] flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[11px] font-medium"
+          className="text-wool flex min-w-[3.75rem] flex-1 flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[11px] font-medium"
         >
           <LogOut className="h-5 w-5" aria-hidden="true" />
           Quitter

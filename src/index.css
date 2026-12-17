@@ -148,6 +148,9 @@ body {
   color: var(--ink);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
+.field.field-auto {
+  width: auto;
+}
 .field:focus {
   border-color: var(--pasture);
   box-shadow: 0 0 0 3px rgba(46, 125, 91, 0.18);

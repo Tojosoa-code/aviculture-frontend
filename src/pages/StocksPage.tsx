@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Package, Search, Syringe, Wheat } from 'lucide-react'
+import { ArrowLeftRight, Package, Search, Syringe, Wheat } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useAuth } from '../auth/useAuth'
+import { MouvementModal } from '../components/MouvementModal'
 import { Seo } from '../components/Seo'
+import { peutGererLots } from '../navigation'
 import { formatNombre } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
 import type { Collection, Intrant } from '../types'
@@ -45,7 +48,7 @@ function Niveau({ intrant }: { intrant: Intrant }) {
   )
 }
 
-function Ligne({ intrant }: { intrant: Intrant }) {
+function Ligne({ intrant, onMouvement }: { intrant: Intrant; onMouvement?: () => void }) {
   const Icone = ICONES[intrant.categorie] ?? Package
   const critique = estCritique(intrant)
 
@@ -63,10 +66,20 @@ function Ligne({ intrant }: { intrant: Intrant }) {
         </div>
       </div>
 
-      <div className="md:order-4">
+      <div className="flex items-center gap-2 md:order-4">
         <span className={`pill ${critique ? 'pill-late' : 'pill-ok'}`}>
           {critique ? 'Sous le seuil' : 'Normal'}
         </span>
+        {onMouvement && (
+          <button
+            type="button"
+            onClick={onMouvement}
+            aria-label={`Enregistrer un mouvement pour ${intrant.nom}`}
+            className="btn-quiet grid h-7 w-7 place-items-center rounded-lg"
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       <p className="num col-span-2 text-sm md:order-2 md:col-span-1">
@@ -85,6 +98,9 @@ export function StocksPage() {
   const { data, error, loading } = useApiData<Collection<Intrant>>('/intrants')
   const [recherche, setRecherche] = useState('')
   const [seulementCritiques, setSeulementCritiques] = useState(false)
+  const [choisi, setChoisi] = useState<Intrant | null>(null)
+  const { user } = useAuth()
+  const peutBouger = peutGererLots(user?.role)
 
   const intrants = useMemo(() => data?.data ?? [], [data])
   const nombreCritiques = intrants.filter(estCritique).length
@@ -160,10 +176,12 @@ export function StocksPage() {
 
         <ul className="divide-line">
           {visibles.map((intrant) => (
-            <Ligne key={intrant.id} intrant={intrant} />
+            <Ligne key={intrant.id} intrant={intrant} onMouvement={peutBouger ? () => setChoisi(intrant) : undefined} />
           ))}
         </ul>
       </div>
+
+      {choisi && <MouvementModal intrant={choisi} onClose={() => setChoisi(null)} />}
     </div>
   )
 }

@@ -1,75 +1,34 @@
-# React + TypeScript + Vite
+# Aviculture — frontend React
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Interface de la plateforme de gestion d'élevage avicole (API Laravel).
 
-Currently, two official plugins are available:
+## Installation
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+npm install
+Copy-Item .env.example .env
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Par défaut le front appelle `http://localhost:8000/api` (variable `VITE_API_URL`).
+Lancez l'API avant : `php artisan serve`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Commandes
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+- `npm run dev` : serveur de développement
+- `npm run build` : vérification TypeScript + build de production
+- `npm run lint` : analyse du code
 
-```
+## Pages
+
+| Route | Page | Rôles |
+| --- | --- | --- |
+| `/` | Accueil public | tous |
+| `/connexion` | Connexion | tous |
+| `/app` | Tableau de bord | connectés |
+| `/app/lots`, `/app/lots/:id` | Lots, vaccinations, activités, production | connectés (création : administrateur, responsable) |
+| `/app/stocks` | Stocks et mouvements | connectés (mouvements : administrateur, responsable) |
+| `/app/finances` | Dépenses et recettes | administrateur, responsable |
+| `/app/batiments` | Bâtiments | connectés (écriture : administrateur, responsable) |
+| `/app/utilisateurs` | Utilisateurs | administrateur |
+| `/app/notifications` | Notifications | connectés |

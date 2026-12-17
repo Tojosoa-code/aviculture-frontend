@@ -9,26 +9,31 @@ export interface User {
   exploitation?: string | null
 }
 
+export interface StockResume {
+  id: number
+  nom: string
+  unite: string
+  quantite_disponible: number
+  seuil_minimum: number
+  critique: boolean
+}
+
 export interface DashboardStats {
   batiments: number
   lots_actifs: number
+  stocks?: StockResume[]
   alertes: {
     stocks_critiques: number
     vaccinations_en_retard: number
   }
-  stocks: {
-    id: number
-    nom: string
-    unite: string
-    quantite_disponible: number
-    seuil_minimum: number
-    critique: boolean
-  }[]
+  activites_recentes?: { date: string; type: string; lot: string; par: string }[]
   finances?: {
     depenses: number
     recettes: number
     marge: number
   }
+  marge_par_lot?: { lot: string; recettes: number; depenses: number; marge: number }[]
+  taux_vaccinations_dans_les_delais?: number | null
 }
 
 export interface Lot {
@@ -37,7 +42,7 @@ export interface Lot {
   date_debut: string
   date_fin_prevue: string
   effectif_initial: number
-  type_production: string
+  type_production: 'chair' | 'ponte' | string
   statut: string
   batiment?: { id: number; nom: string }
 }
@@ -64,6 +69,70 @@ export interface Intrant {
   seuil_minimum: number
 }
 
+export interface Batiment {
+  id: number
+  code: string
+  nom: string
+  capacite: number
+  etat: 'actif' | 'hors_service'
+  lot_actif?: string | null
+}
+
+export interface Utilisateur {
+  id: number
+  name: string
+  email: string
+  role: Role
+}
+
+export interface Activite {
+  id: number
+  lot_id: number
+  date: string
+  type: string
+  description: string | null
+  cout: number
+  par?: string
+}
+
+export interface Production {
+  id: number
+  lot_id: number
+  date: string
+  nature: string
+  quantite: number
+  unite: string
+}
+
+export interface Depense {
+  id: number
+  lot_id: number | null
+  date: string
+  libelle: string
+  montant: number
+  categorie: string
+}
+
+export interface Recette {
+  id: number
+  lot_id: number
+  date: string
+  libelle: string
+  montant: number
+  source: string
+}
+
+export interface NotificationItem {
+  id: string
+  message: string
+  lue: boolean
+  date: string
+}
+
 export interface Collection<T> {
   data: T[]
+}
+
+export interface Paginated<T> extends Collection<T> {
+  meta: { current_page: number; last_page: number; total: number; per_page: number }
 }

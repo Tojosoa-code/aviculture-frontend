@@ -44,3 +44,5 @@ export async function api<T>(path: string, { method = 'GET', body }: Options = {
 
   return data as T
 }
+
+

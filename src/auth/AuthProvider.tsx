@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, ApiError, tokenStore } from '../lib/api'
+import { queryClient } from '../lib/queryClient'
 import type { User } from '../types'
 import { AuthContext } from './auth-context'
-import { queryClient } from '../lib/queryClient'
 
 interface LoginResponse {
   token: string
@@ -32,8 +32,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: { email, password },
     })
-    tokenStore.set(data.token)
+    // Le cache appartient à l'utilisateur précédent : on repart de zéro.
     queryClient.clear()
+    tokenStore.set(data.token)
     setUser(data.user)
   }, [])
 

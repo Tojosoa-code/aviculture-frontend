@@ -9,7 +9,7 @@ export function RequireAuth() {
   }
 
   if (!user) {
-    <Navigate to="/connexion" replace />
+    return <Navigate to="/connexion" replace />
   }
 
   return <Outlet />

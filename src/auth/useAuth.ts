@@ -5,7 +5,7 @@ export function useAuth() {
   const context = useContext(AuthContext)
 
   if (!context) {
-    throw new Error("useAuth doit être utilisé à l'intérieur de <AuthProvider>")
+    throw new Error('useAuth doit être utilisé à l’intérieur de <AuthProvider>')
   }
 
   return context
