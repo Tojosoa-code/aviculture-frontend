@@ -10,6 +10,7 @@ import { LoginPage } from './pages/LoginPage'
 import { LotDetailPage } from './pages/LotDetailPage'
 import { LotsPage } from './pages/LotsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { RegistrePage } from './pages/RegistrePage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { StocksPage } from './pages/StocksPage'
 import { UtilisateursPage } from './pages/UtilisateursPage'
@@ -27,6 +28,9 @@ export default function App() {
           <Route path="stocks" element={<StocksPage />} />
           <Route path="batiments" element={<BatimentsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route element={<RequireRole roles={['administrateur', 'responsable']} />}>
+            <Route path="registre" element={<RegistrePage />} />
+          </Route>
           <Route element={<RequireRole roles={['administrateur', 'responsable']} />}>
             <Route path="finances" element={<FinancesPage />} />
           </Route>

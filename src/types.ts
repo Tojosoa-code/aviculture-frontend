@@ -34,6 +34,7 @@ export interface DashboardStats {
   }
   marge_par_lot?: { lot: string; recettes: number; depenses: number; marge: number }[]
   taux_vaccinations_dans_les_delais?: number | null
+  tendance_mensuelle?: { mois: string; label: string; depenses: number; recettes: number }[]
 }
 
 export interface Lot {
@@ -58,6 +59,15 @@ export interface Vaccination {
   date_realisee: string | null
   statut: string
   etat: EtatVaccination
+}
+
+export interface MouvementStock {
+  id: number
+  intrant_id: number
+  type: 'stock_initial' | 'entree' | 'sortie' | 'consommation' | string
+  quantite: number
+  date: string
+  activite?: { type: string; description: string | null; lot: string | null } | null
 }
 
 export interface Intrant {

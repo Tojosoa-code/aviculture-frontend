@@ -1,122 +1,106 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { LogOut } from 'lucide-react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import {
+  Bell, Bird, ChevronDown, CircleHelp, LayoutDashboard,
+  LogOut, Menu, Package, ShieldCheck, Users, Wallet, Warehouse, X,
+} from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { prefetchEssentiel } from '../lib/queries'
-import { navigationPour } from '../navigation'
 import type { Role } from '../types'
-import { Backdrop } from './Backdrop'
-import { HenMark } from './HenMark'
 
 const ROLE_LABEL: Record<Role, string> = {
-  administrateur: 'Administrateur',
-  responsable: 'Responsable',
-  technicien: 'Technicien',
+  administrateur: 'Administrateur', responsable: 'Responsable', technicien: 'Technicien',
 }
+
+type NavEntry = { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean; roles?: Role[] }
+const NAV_GROUPS: { label: string; items: NavEntry[] }[] = [
+  {
+    label: 'PILOTAGE',
+    items: [
+      { to: '/app', label: 'Vue générale', icon: LayoutDashboard, end: true },
+      { to: '/app/lots', label: 'Lots & cycles', icon: Bird },
+      { to: '/app/batiments', label: 'Bâtiments', icon: Warehouse },
+    ],
+  },
+  {
+    label: 'OPÉRATIONS',
+    items: [
+      { to: '/app/stocks', label: 'Stocks & intrants', icon: Package },
+      { to: '/app/notifications', label: 'Notifications', icon: Bell },
+    ],
+  },
+  {
+    label: 'ANALYSE & CONTRÔLE',
+    items: [
+      { to: '/app/finances', label: 'Finances', icon: Wallet, roles: ['administrateur', 'responsable'] as Role[] },
+      { to: '/app/registre', label: 'Registre sécurisé', icon: ShieldCheck, roles: ['administrateur', 'responsable'] as Role[] },
+    ],
+  },
+  {
+    label: 'ADMINISTRATION',
+    items: [{ to: '/app/utilisateurs', label: 'Équipe & accès', icon: Users, roles: ['administrateur'] as Role[] }],
+  },
+]
 
 export function AppLayout() {
   const { user, logout } = useAuth()
   const queryClient = useQueryClient()
+  const location = useLocation()
+  const [mobileOpen, setMobileOpen] = useState(false)
 
-  useEffect(() => {
-    prefetchEssentiel(queryClient)
-  }, [queryClient])
+  useEffect(() => { prefetchEssentiel(queryClient) }, [queryClient])
+  useEffect(() => { setMobileOpen(false) }, [location.pathname])
 
-  const liens = navigationPour(user?.role)
+  const groupes = useMemo(() => NAV_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((item) => !item.roles || (user && item.roles.includes(user.role))),
+  })).filter((g) => g.items.length > 0), [user])
 
-  const initiale = (user?.exploitation ?? user?.name ?? 'A').charAt(0).toUpperCase()
+  const initiale = (user?.name ?? 'A').trim().charAt(0).toUpperCase()
+  const date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 
-  return (
+  const sidebar = (
     <>
-      <Backdrop subtle />
-
-      <div className="flex min-h-screen">
-        <aside className="chrome chrome-side sticky top-0 hidden h-screen w-56 shrink-0 flex-col px-3 py-4 md:flex">
-          <Link to="/app" className="flex items-center gap-2.5 rounded-lg px-2 pb-4 pt-1">
-            <HenMark className="h-7 w-7" />
-            <span className="text-[15px] font-semibold tracking-tight">Aviculture</span>
-          </Link>
-
-          <div className="mb-3 flex items-center gap-2.5 rounded-xl bg-[#1e2b28]/[0.05] p-2">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#2e7d5b] text-sm font-semibold text-white">
-              {initiale}
-            </span>
-            <div className="min-w-0 leading-tight">
-              <p className="truncate text-[13px] font-semibold">
-                {user?.exploitation ?? 'Mon exploitation'}
-              </p>
-              <p className="text-xs text-wool">{user ? ROLE_LABEL[user.role] : ''}</p>
-            </div>
-          </div>
-
-          <nav aria-label="Navigation principale" className="flex flex-1 flex-col gap-0.5">
-            {liens.map(({ to, label, icon: Icone, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  `flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
-                    isActive
-                      ? 'bg-white/85 text-[#24654a] shadow-[0_0_0_1px_rgba(30,43,40,0.08)]'
-                      : 'text-wool hover:bg-[#1e2b28]/[0.05]'
-                  }`
-                }
-              >
-                <Icone className="h-4 w-4" aria-hidden="true" />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-
-          <div className="border-t border-[rgba(30,43,40,0.08)] pt-3">
-            <p className="truncate text-[13px] font-medium">{user?.name}</p>
-            <p className="truncate text-xs text-wool">{user?.email}</p>
-            <button
-              onClick={logout}
-              className="btn-quiet mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg px-3 py-1.5 text-[13px] font-medium"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              Se déconnecter
-            </button>
-          </div>
-        </aside>
-
-        <main className="min-w-0 flex-1 px-4 pb-28 pt-6 md:px-8 md:pb-10 md:pt-8">
-          <div className="mx-auto max-w-6xl">
-            <Outlet />
-          </div>
-        </main>
+      <div className="brand-lockup">
+        <div className="brand-symbol"><Bird size={20} strokeWidth={2.3} /></div>
+        <div><div className="brand-name">aviculture<span>.</span></div><div className="brand-subtitle">POULTRY MANAGEMENT</div></div>
       </div>
-
-      <nav
-        aria-label="Navigation principale"
-        className="chrome chrome-dock fixed inset-x-3 bottom-3 z-20 flex items-center gap-1 overflow-x-auto rounded-2xl p-1.5 md:hidden"
-      >
-        {liens.map(({ to, short, icon: Icone, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) =>
-              `flex min-w-[3.75rem] flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px] font-medium ${
-                isActive ? 'bg-white/85 text-[#24654a]' : 'text-wool'
-              }`
-            }
-          >
-            <Icone className="h-5 w-5" aria-hidden="true" />
-            {short}
-          </NavLink>
-        ))}
-        <button
-          onClick={logout}
-          className="text-wool flex min-w-[3.75rem] flex-1 flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[11px] font-medium"
-        >
-          <LogOut className="h-5 w-5" aria-hidden="true" />
-          Quitter
-        </button>
+      <div className="farm-switcher">
+        <div className="farm-avatar">{(user?.exploitation ?? 'E').charAt(0).toUpperCase()}</div>
+        <div className="farm-meta"><strong>{user?.exploitation ?? 'Mon exploitation'}</strong><span>{ROLE_LABEL[user?.role ?? 'technicien']}</span></div>
+        <ChevronDown size={15} className="farm-chevron" />
+      </div>
+      <nav aria-label="Navigation principale" className="sidebar-nav">
+        {groupes.map((g) => <div className="nav-group" key={g.label}>
+          <p className="nav-group-label">{g.label}</p>
+          {g.items.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <Icon size={17} strokeWidth={1.9} /><span>{label}</span>
+            {label === 'Notifications' && <span className="nav-live-dot" />}
+          </NavLink>)}
+        </div>)}
       </nav>
+      <div className="sidebar-bottom">
+        <div className="sidebar-help"><div className="help-icon"><CircleHelp size={17}/></div><div><strong>Besoin d'aide ?</strong><span>Guide de présentation</span></div></div>
+        <div className="user-profile">
+          <div className="user-avatar">{initiale}</div>
+          <div className="user-meta"><strong>{user?.name}</strong><span>{user?.email}</span></div>
+          <button className="icon-button logout-button" onClick={logout} title="Se déconnecter" aria-label="Se déconnecter"><LogOut size={17}/></button>
+        </div>
+      </div>
     </>
   )
+
+  return <div className="app-shell">
+    <aside className="app-sidebar">{sidebar}</aside>
+    {mobileOpen && <div className="mobile-sidebar-wrap"><button className="mobile-scrim" onClick={() => setMobileOpen(false)} aria-label="Fermer le menu"/><aside className="app-sidebar mobile-sidebar"><button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Fermer"><X size={20}/></button>{sidebar}</aside></div>}
+    <main className="app-main">
+      <header className="topbar">
+        <div className="topbar-left"><button className="icon-button mobile-menu-button" onClick={() => setMobileOpen(true)} aria-label="Ouvrir le menu"><Menu size={20}/></button><div className="breadcrumb"><span>Exploitation</span><span className="breadcrumb-slash">/</span><strong>{location.pathname === '/app' ? 'Vue générale' : (NAV_GROUPS.flatMap((g) => g.items).find((item) => item.to === location.pathname)?.label ?? 'Gestion')}</strong></div></div>
+        <div className="topbar-right"><div className="topbar-date">{date}</div><Link to="/app/notifications" className="icon-button topbar-bell" aria-label="Notifications"><Bell size={18}/></Link><div className="topbar-user"><div className="user-avatar small">{initiale}</div><span>{user?.name}</span></div></div>
+      </header>
+      <div className="page-content"><Outlet /></div>
+      <footer className="app-footer"><span>AVICULTURE MANAGEMENT</span><span>Gestion claire. Élevage maîtrisé.</span></footer>
+    </main>
+  </div>
 }

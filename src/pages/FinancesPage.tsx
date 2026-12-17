@@ -29,10 +29,13 @@ function Ecriture({ vue, onClose }: { vue: Vue; onClose: () => void }) {
     choix: vue === 'depenses' ? 'aliment' : 'vente_poulets',
   })
   const erreur = envoi.error ? lireErreur(envoi.error) : null
+  const [erreurLot, setErreurLot] = useState(false)
   const maj = (champ: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [champ]: e.target.value }))
   const depense = vue === 'depenses'
 
   async function soumettre() {
+    if (!depense && !form.lot_id) { setErreurLot(true); return }
+    setErreurLot(false)
     const body: Record<string, unknown> = {
       date: form.date,
       libelle: form.libelle,
@@ -71,9 +74,9 @@ function Ecriture({ vue, onClose }: { vue: Vue; onClose: () => void }) {
             ))}
           </select>
         </Champ>
-        <Champ label={depense ? 'Lot (facultatif)' : 'Lot'} erreur={erreur?.champs.lot_id}>
-          <select className={CLASSE_CHAMP} value={form.lot_id} onChange={maj('lot_id')}>
-            <option value="">{depense ? 'Dépense générale' : 'Choisir…'}</option>
+        <Champ label={depense ? 'Lot (facultatif)' : 'Lot'} erreur={erreur?.champs.lot_id ?? (erreurLot ? 'Veuillez sélectionner le lot concerné.' : undefined)}>
+          <select className={CLASSE_CHAMP} value={form.lot_id} onChange={(e) => { setErreurLot(false); maj('lot_id')(e) }}>
+            <option value="">{depense ? 'Dépense générale' : 'Choisir un lot…'}</option>
             {(lots.data?.data ?? []).map((l) => (
               <option key={l.id} value={l.id}>
                 {l.nom}

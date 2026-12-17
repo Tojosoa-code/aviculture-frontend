@@ -1,111 +1,104 @@
-import { useState } from 'react'
-import { Bird, Building2, Syringe, TriangleAlert, Wallet } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { useMemo } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  ArrowRight, ArrowUpRight, BellRing, Bird, CalendarDays,
+  CheckCircle2, ChevronRight, ClipboardList, Package, RefreshCw,
+  ShieldCheck, Syringe, Wallet, Warehouse, Wheat,
+} from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
-import { LotHero } from '../components/LotHero'
 import { Seo } from '../components/Seo'
-import { TasksPanel } from '../components/TasksPanel'
-import { formatMontant } from '../lib/format'
+import { formatMontant, formatNombre, libelle } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
 import type { Collection, DashboardStats, Lot } from '../types'
+import poultryHouse from '../assets/poultry-house.webp'
 
-function Tile({
-  icone: Icone,
-  label,
-  value,
-  couleur,
-}: {
-  icone: LucideIcon
-  label: string
-  value: string | number
-  couleur?: string
+function MetricCard({ to, icon: Icon, label, value, detail, tone = 'green' }: {
+  to: string; icon: typeof Bird; label: string; value: string | number; detail: string; tone?: 'green' | 'amber' | 'red' | 'blue'
 }) {
-  return (
-    <div className="surface rounded-xl p-3.5">
-      <div className="flex items-center gap-2">
-        <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#1e2b28]/[0.05] text-[#24654a]">
-          <Icone className="h-3.5 w-3.5" aria-hidden="true" />
-        </span>
-        <p className="text-xs font-medium text-wool">{label}</p>
-      </div>
-      <p className="t-kpi mt-2.5" style={{ color: couleur }}>
-        {value}
-      </p>
+  return <Link to={to} className={`metric-card metric-${tone}`}>
+    <div className="metric-top"><span className="metric-icon"><Icon size={18}/></span><ArrowUpRight size={16} className="metric-arrow"/></div>
+    <div className="metric-label">{label}</div><div className="metric-value">{value}</div><div className="metric-detail">{detail}</div>
+  </Link>
+}
+
+function FinanceChart({ stats }: { stats: DashboardStats }) {
+  const values = stats.tendance_mensuelle ?? []
+  const maximum = Math.max(1, ...values.flatMap((v) => [v.recettes, v.depenses]))
+  if (!values.length) return <div className="chart-empty">Les tendances apparaîtront dès que des écritures financières seront enregistrées.</div>
+  return <div className="finance-chart">
+    <div className="chart-legend"><span><i className="legend-dot revenue"/>Recettes</span><span><i className="legend-dot expense"/>Dépenses</span><span className="chart-period">6 derniers mois</span></div>
+    <div className="chart-bars">
+      {values.map((item) => <Link key={item.mois} to="/app/finances" className="chart-month" title={`${item.label} · Recettes ${formatMontant(item.recettes)} · Dépenses ${formatMontant(item.depenses)}`}>
+        <div className="chart-bar-pair"><div className="chart-track"><div className="chart-bar revenue" style={{ height: `${Math.max(item.recettes > 0 ? 4 : 0, item.recettes / maximum * 100)}%` }}/></div><div className="chart-track"><div className="chart-bar expense" style={{ height: `${Math.max(item.depenses > 0 ? 4 : 0, item.depenses / maximum * 100)}%` }}/></div></div>
+        <span>{item.label}</span>
+      </Link>)}
     </div>
-  )
+    <div className="chart-footnote">Sélectionner un mois ouvre le détail des finances.</div>
+  </div>
 }
 
 export function DashboardPage() {
   const { user } = useAuth()
-  const stats = useApiData<DashboardStats>('/tableau-de-bord')
-  const lots = useApiData<Collection<Lot>>('/lots')
-  const [dateDuJour] = useState(() =>
-    new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
-  )
+  const queryClient = useQueryClient()
+  const statsQuery = useApiData<DashboardStats>('/tableau-de-bord')
+  const lotsQuery = useApiData<Collection<Lot>>('/lots')
+  const stats = statsQuery.data
+  const lots = lotsQuery.data?.data ?? []
+  const lotActif = lots.find((lot) => lot.statut === 'en_cours')
+  const now = new Date()
+  const date = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const greeting = now.getHours() < 12 ? 'Bonjour' : now.getHours() < 18 ? 'Bon après-midi' : 'Bonsoir'
+  const stocksCritiques = stats?.stocks?.filter((stock) => stock.critique) ?? []
+  const activites = stats?.activites_recentes ?? []
+  const margeParLot = useMemo(() => (stats?.marge_par_lot ?? []).slice().sort((a, b) => b.marge - a.marge).slice(0, 4), [stats?.marge_par_lot])
+  const maxMarge = Math.max(1, ...margeParLot.map((item) => Math.abs(item.marge)))
 
-  const lotEnCours = lots.data?.data.find((lot) => lot.statut === 'en_cours')
-  const donnees = stats.data
+  return <div className="dashboard-stack">
+    <Seo title="Vue générale | Aviculture" noindex />
+    <div className="dashboard-heading"><div><p className="eyebrow">CENTRE DE PILOTAGE</p><h1>{greeting}, {user?.name?.split(' ')[0] ?? 'Bienvenue'} <span className="greeting-spark">✦</span></h1><p className="dashboard-subtitle">Voici ce qui se passe dans votre exploitation aujourd'hui.</p></div><div className="dashboard-actions"><span className="date-chip"><CalendarDays size={15}/>{date}</span><button className="refresh-button" onClick={() => queryClient.invalidateQueries({ queryKey: ['api'] })} title="Actualiser les données"><RefreshCw size={16}/><span>Actualiser</span></button></div></div>
 
-  return (
-    <div className="space-y-5">
-      <Seo title="Tableau de bord | Aviculture" noindex />
+    {(statsQuery.error || lotsQuery.error) && <div role="alert" className="alert-banner"><BellRing size={17}/><span>{statsQuery.error ?? lotsQuery.error}</span></div>}
 
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="t-page">Bonjour {user?.name}</h1>
-          <p className="t-small mt-1 text-wool">Ici, rien ne vous échappe.</p>
-        </div>
-        <p className="t-small capitalize text-wool">{dateDuJour}</p>
-      </header>
+    <section className="welcome-hero">
+      <img src={poultryHouse} alt="Poulets élevés dans un bâtiment avicole moderne" />
+      <div className="welcome-overlay" />
+      <div className="welcome-copy"><span className="hero-kicker"><span className="hero-live-dot"/> EXPLOITATION EN SUIVI</span><h2>Une meilleure visibilité.<br/>Un élevage mieux maîtrisé.</h2><p>Suivez vos lots, anticipez les besoins et gardez le contrôle sur chaque opération.</p><Link to={lotActif ? `/app/lots/${lotActif.id}` : '/app/lots'} className="hero-cta">{lotActif ? 'Voir le lot en cours' : 'Découvrir les lots'}<ArrowRight size={16}/></Link></div>
+      <div className="hero-side-note"><span>AUJOURD'HUI</span><strong>{stats?.lots_actifs ?? '—'}</strong><small>lots en activité</small></div>
+    </section>
 
-      {(stats.error || lots.error) && (
-        <p role="alert" className="pill-late rounded-lg px-3 py-2 text-[13px] font-medium">
-          {stats.error ?? lots.error}
-        </p>
-      )}
+    <section className="metrics-grid" aria-label="Indicateurs principaux">
+      <MetricCard to="/app/batiments" icon={Warehouse} label="Bâtiments" value={stats?.batiments ?? '—'} detail="Unités de production" />
+      <MetricCard to="/app/lots" icon={Bird} label="Lots actifs" value={stats?.lots_actifs ?? '—'} detail="Cycles en cours" />
+      <MetricCard to="/app/stocks" icon={Package} label="Stocks critiques" value={stats?.alertes.stocks_critiques ?? '—'} detail={stocksCritiques.length ? `${stocksCritiques.length} intrant(s) sous le seuil` : 'Niveau de stock surveillé'} tone={stocksCritiques.length ? 'amber' : 'green'} />
+      <MetricCard to="/app/lots" icon={Syringe} label="Vaccinations en retard" value={stats?.alertes.vaccinations_en_retard ?? '—'} detail="Suivi sanitaire des lots" tone={(stats?.alertes.vaccinations_en_retard ?? 0) > 0 ? 'red' : 'green'} />
+      {stats?.finances && <MetricCard to="/app/finances" icon={Wallet} label="Marge globale" value={formatMontant(stats.finances.marge)} detail="Recettes moins dépenses" tone={stats.finances.marge < 0 ? 'red' : 'blue'} />}
+    </section>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div>
-          {lots.loading && <div className="surface h-64 animate-pulse rounded-xl" />}
+    <div className="dashboard-columns">
+      <section className="panel finance-panel">
+        <div className="panel-heading"><div><p className="eyebrow">PERFORMANCE FINANCIÈRE</p><h2>Recettes & dépenses</h2><p>Comparaison des mouvements sur six mois.</p></div><Link to="/app/finances" className="panel-link">Voir les finances <ChevronRight size={15}/></Link></div>
+        {stats?.finances ? <><div className="finance-summary"><div><span>Recettes cumulées</span><strong className="text-revenue">{formatMontant(stats.finances.recettes)}</strong></div><div><span>Dépenses cumulées</span><strong>{formatMontant(stats.finances.depenses)}</strong></div><div><span>Marge</span><strong className={stats.finances.marge < 0 ? 'text-danger' : 'text-revenue'}>{formatMontant(stats.finances.marge)}</strong></div></div><FinanceChart stats={stats}/></> : <div className="chart-empty">Les indicateurs financiers sont accessibles au responsable et à l'administrateur.</div>}
+      </section>
 
-          {lotEnCours && <LotHero lot={lotEnCours} />}
-
-          {!lots.loading && !lotEnCours && !lots.error && (
-            <div className="surface rounded-xl p-5 text-[13px] text-wool">
-              Aucun lot en cours. Le prochain démarre dès que vous le décidez.
-            </div>
-          )}
-        </div>
-
-        <TasksPanel stats={donnees} lot={lotEnCours} />
-      </div>
-
-      {donnees && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <Tile icone={Building2} label="Bâtiments" value={donnees.batiments} />
-          <Tile icone={Bird} label="Lots en cours" value={donnees.lots_actifs} />
-          <Tile
-            icone={TriangleAlert}
-            label="Stocks critiques"
-            value={donnees.alertes.stocks_critiques}
-            couleur={donnees.alertes.stocks_critiques > 0 ? 'var(--comb)' : undefined}
-          />
-          <Tile
-            icone={Syringe}
-            label="Vaccinations en retard"
-            value={donnees.alertes.vaccinations_en_retard}
-            couleur={donnees.alertes.vaccinations_en_retard > 0 ? 'var(--comb)' : undefined}
-          />
-          {donnees.finances && (
-            <Tile
-              icone={Wallet}
-              label="Marge"
-              value={formatMontant(donnees.finances.marge)}
-              couleur={donnees.finances.marge < 0 ? 'var(--comb)' : 'var(--pasture)'}
-            />
-          )}
-        </div>
-      )}
+      <section className="panel focus-panel"><div className="panel-heading"><div><p className="eyebrow">À SURVEILLER</p><h2>Points d'attention</h2><p>Les éléments qui demandent une action.</p></div><span className="panel-count">{stocksCritiques.length + (stats?.alertes.vaccinations_en_retard ?? 0)}</span></div>
+        <div className="focus-list">
+          {stocksCritiques.slice(0, 3).map((stock) => <Link key={stock.id} to="/app/stocks" className="focus-item"><span className="focus-icon amber"><Package size={17}/></span><span className="focus-text"><strong>{stock.nom}</strong><small>{formatNombre(stock.quantite_disponible)} {stock.unite} disponibles · seuil {formatNombre(stock.seuil_minimum)}</small></span><ChevronRight size={16}/></Link>)}
+          {(stats?.alertes.vaccinations_en_retard ?? 0) > 0 && <Link to={lotActif ? `/app/lots/${lotActif.id}` : '/app/lots'} className="focus-item"><span className="focus-icon red"><Syringe size={17}/></span><span className="focus-text"><strong>Vaccinations à vérifier</strong><small>{stats?.alertes.vaccinations_en_retard} vaccination(s) en retard</small></span><ChevronRight size={16}/></Link>}
+          {stocksCritiques.length === 0 && (stats?.alertes.vaccinations_en_retard ?? 0) === 0 && <div className="all-clear"><CheckCircle2 size={22}/><strong>Tout est sous contrôle</strong><span>Aucune alerte critique détectée.</span></div>}
+        </div><Link to="/app/notifications" className="focus-footer">Consulter toutes les notifications <ArrowRight size={15}/></Link>
+      </section>
     </div>
-  )
+
+    <div className="dashboard-columns lower-columns">
+      <section className="panel"><div className="panel-heading"><div><p className="eyebrow">VIE DE L'EXPLOITATION</p><h2>Activités récentes</h2><p>Les dernières opérations enregistrées.</p></div><Link to="/app/lots" className="panel-link">Tous les lots <ChevronRight size={15}/></Link></div>
+        {activites.length ? <div className="activity-list">{activites.map((a, index) => <div key={`${a.date}-${a.type}-${index}`} className="activity-row"><span className="activity-icon"><ClipboardList size={16}/></span><div className="activity-info"><strong>{libelle(a.type)}</strong><small>{a.lot} · par {a.par}</small></div><time>{new Date(`${a.date}T00:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}</time></div>)}</div> : <div className="chart-empty">Aucune activité récente à afficher.</div>}
+      </section>
+      <section className="panel margin-panel"><div className="panel-heading"><div><p className="eyebrow">RENTABILITÉ</p><h2>Résultat par lot</h2><p>Classement selon la marge calculée.</p></div><Link to="/app/finances" className="panel-icon-link" aria-label="Ouvrir les finances"><ArrowUpRight size={17}/></Link></div>
+        {margeParLot.length ? <div className="margin-list">{margeParLot.map((item) => <Link to="/app/finances" key={item.lot} className="margin-item"><div className="margin-item-head"><strong>{item.lot}</strong><span className={item.marge < 0 ? 'text-danger' : 'text-revenue'}>{formatMontant(item.marge)}</span></div><div className="margin-track"><div className={`margin-fill ${item.marge < 0 ? 'negative' : ''}`} style={{ width: `${Math.max(3, Math.abs(item.marge) / maxMarge * 100)}%` }}/></div></Link>)}</div> : <div className="chart-empty">Aucun résultat par lot disponible.</div>}
+      </section>
+    </div>
+
+    <section className="quick-access"><div><p className="eyebrow">ACCÈS RAPIDE</p><h2>Que souhaitez-vous faire ?</h2></div><div className="quick-links"><Link to="/app/lots"><Bird size={17}/>Gérer les lots<ArrowRight size={14}/></Link><Link to="/app/stocks"><Wheat size={17}/>Suivre les stocks<ArrowRight size={14}/></Link>{(user?.role === 'administrateur' || user?.role === 'responsable') && <Link to="/app/registre"><ShieldCheck size={17}/>Vérifier le registre<ArrowRight size={14}/></Link>}</div></section>
+  </div>
 }

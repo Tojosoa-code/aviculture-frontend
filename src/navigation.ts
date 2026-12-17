@@ -6,6 +6,7 @@ import {
   Wallet,
   Warehouse,
   Bird,
+  ShieldCheck,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { Role } from './types'
@@ -27,6 +28,7 @@ export const navigation: NavItem[] = [
   { to: '/app/batiments', label: 'Bâtiments', short: 'Bâtiments', icon: Building2 },
   { to: '/app/utilisateurs', label: 'Utilisateurs', short: 'Équipe', icon: Users, roles: ['administrateur'] },
   { to: '/app/notifications', label: 'Notifications', short: 'Alertes', icon: Bell },
+  { to: '/app/registre', label: 'Registre sécurisé', short: 'Registre', icon: ShieldCheck, roles: ['administrateur', 'responsable'] },
 ]
 
 export function navigationPour(role: Role | undefined): NavItem[] {

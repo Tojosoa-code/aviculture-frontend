@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeftRight, Package, Search, Syringe, Wheat } from 'lucide-react'
+import { ArrowLeftRight, History, Package, Search, Syringe, Wheat } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAuth } from '../auth/useAuth'
 import { MouvementModal } from '../components/MouvementModal'
+import { Modal } from '../components/Modal'
+import { Pagination } from '../components/Pagination'
 import { Seo } from '../components/Seo'
 import { peutGererLots } from '../navigation'
-import { formatNombre } from '../lib/format'
+import { formatJourCourt, formatNombre, libelle } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
-import type { Collection, Intrant } from '../types'
+import type { Collection, Intrant, MouvementStock, Paginated } from '../types'
 
 const ICONES: Record<string, LucideIcon> = {
   aliment: Wheat,
@@ -48,7 +50,7 @@ function Niveau({ intrant }: { intrant: Intrant }) {
   )
 }
 
-function Ligne({ intrant, onMouvement }: { intrant: Intrant; onMouvement?: () => void }) {
+function Ligne({ intrant, onMouvement, onHistorique }: { intrant: Intrant; onMouvement?: () => void; onHistorique: () => void }) {
   const Icone = ICONES[intrant.categorie] ?? Package
   const critique = estCritique(intrant)
 
@@ -70,6 +72,9 @@ function Ligne({ intrant, onMouvement }: { intrant: Intrant; onMouvement?: () =>
         <span className={`pill ${critique ? 'pill-late' : 'pill-ok'}`}>
           {critique ? 'Sous le seuil' : 'Normal'}
         </span>
+        <button type="button" onClick={onHistorique} aria-label={`Voir l'historique de ${intrant.nom}`} className="btn-quiet grid h-7 w-7 place-items-center rounded-lg" title="Historique des mouvements">
+          <History className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
         {onMouvement && (
           <button
             type="button"
@@ -94,11 +99,26 @@ function Ligne({ intrant, onMouvement }: { intrant: Intrant; onMouvement?: () =>
   )
 }
 
+function HistoriqueMouvements({ intrant, onClose }: { intrant: Intrant; onClose: () => void }) {
+  const [page, setPage] = useState(1)
+  const mouvements = useApiData<Paginated<MouvementStock>>(`/intrants/${intrant.id}/mouvements?page=${page}`)
+  const liste = mouvements.data?.data ?? []
+  return <Modal titre={`Historique · ${intrant.nom}`} onClose={onClose}>
+    <p className="mb-3 text-xs text-wool">Mouvements enregistrés pour cet intrant. Les sorties et consommations sont contrôlées par Laravel.</p>
+    {mouvements.error && <p role="alert" className="pill-late mb-3 rounded-lg px-3 py-2 text-xs">{mouvements.error}</p>}
+    {mouvements.loading && <div className="h-20 animate-pulse rounded-lg bg-[#1e2b28]/[0.05]"/>}
+    {!mouvements.loading && liste.length === 0 && <p className="py-6 text-center text-sm text-wool">Aucun mouvement enregistré.</p>}
+    <ul className="divide-line">{liste.map((m) => <li key={m.id} className="flex items-center gap-3 py-3"><span className={`pill ${m.type === 'entree' || m.type === 'stock_initial' ? 'pill-ok' : 'pill-soon'}`}>{libelle(m.type)}</span><div className="min-w-0 flex-1"><p className="text-sm font-medium">{formatJourCourt(m.date)}</p><p className="truncate text-xs text-wool">{m.activite?.description ?? m.activite?.lot ?? 'Mouvement de stock'}</p></div><strong className="num text-sm">{formatNombre(m.quantite)} {intrant.unite}</strong></li>)}</ul>
+    {mouvements.data && <Pagination page={mouvements.data.meta.current_page} derniere={mouvements.data.meta.last_page} total={mouvements.data.meta.total} onChange={setPage}/>}
+  </Modal>
+}
+
 export function StocksPage() {
   const { data, error, loading } = useApiData<Collection<Intrant>>('/intrants')
   const [recherche, setRecherche] = useState('')
   const [seulementCritiques, setSeulementCritiques] = useState(false)
   const [choisi, setChoisi] = useState<Intrant | null>(null)
+  const [historique, setHistorique] = useState<Intrant | null>(null)
   const { user } = useAuth()
   const peutBouger = peutGererLots(user?.role)
 
@@ -176,12 +196,13 @@ export function StocksPage() {
 
         <ul className="divide-line">
           {visibles.map((intrant) => (
-            <Ligne key={intrant.id} intrant={intrant} onMouvement={peutBouger ? () => setChoisi(intrant) : undefined} />
+            <Ligne key={intrant.id} intrant={intrant} onMouvement={peutBouger ? () => setChoisi(intrant) : undefined} onHistorique={() => setHistorique(intrant)} />
           ))}
         </ul>
       </div>
 
       {choisi && <MouvementModal intrant={choisi} onClose={() => setChoisi(null)} />}
+      {historique && <HistoriqueMouvements intrant={historique} onClose={() => setHistorique(null)} />}
     </div>
   )
 }
