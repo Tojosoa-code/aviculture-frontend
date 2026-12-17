@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Pencil, Plus } from 'lucide-react'
+import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '../auth/useAuth'
 import { Champ, CLASSE_CHAMP } from '../components/Champ'
+import { ActionDialog } from '../components/ActionDialog'
 import { Formulaire } from '../components/Formulaire'
 import { Modal } from '../components/Modal'
 import { Alerte, BoutonAction, Chargement, EtatVide, PageHeader } from '../components/PageHeader'
@@ -66,6 +67,8 @@ export function BatimentsPage() {
   const { user } = useAuth()
   const donnees = useApiData<Collection<Batiment>>('/batiments')
   const [edition, setEdition] = useState<Batiment | 'nouveau' | null>(null)
+  const [action, setAction] = useState<{ type: 'etat' | 'supprimer'; batiment: Batiment } | null>(null)
+  const lifecycle = useEnvoi()
   const peutModifier = peutGererLots(user?.role)
   const liste = donnees.data?.data ?? []
 
@@ -103,6 +106,16 @@ export function BatimentsPage() {
                 </p>
               </div>
               <span className={`pill ${b.etat === 'actif' ? 'pill-ok' : 'pill-late'}`}>{b.etat === 'actif' ? 'Actif' : 'Hors service'}</span>
+              {peutModifier && !b.lot_actif && (
+                <button type="button" onClick={() => setAction({ type: 'etat', batiment: b })} title={b.etat === 'actif' ? 'Mettre hors service' : 'Remettre en service'} className="btn-quiet grid h-7 w-7 place-items-center rounded-lg">
+                  {b.etat === 'actif' ? <Archive className="h-3.5 w-3.5"/> : <ArchiveRestore className="h-3.5 w-3.5"/>}
+                </button>
+              )}
+              {peutModifier && b.peut_supprimer && (
+                <button type="button" onClick={() => setAction({ type: 'supprimer', batiment: b })} aria-label={`Supprimer ${b.nom}`} title="Supprimer le bâtiment sans historique" className="btn-quiet grid h-7 w-7 place-items-center rounded-lg text-[#a84436]">
+                  <Trash2 className="h-3.5 w-3.5"/>
+                </button>
+              )}
               {peutModifier && (
                 <button type="button" onClick={() => setEdition(b)} aria-label={`Modifier ${b.nom}`} className="btn-quiet grid h-7 w-7 place-items-center rounded-lg">
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -114,6 +127,7 @@ export function BatimentsPage() {
       </div>
 
       {edition && <FormulaireBatiment batiment={edition === 'nouveau' ? null : edition} onClose={() => setEdition(null)} />}
+      {action && <ActionDialog titre={action.type === 'supprimer' ? 'Supprimer ce bâtiment ?' : (action.batiment.etat === 'actif' ? 'Mettre ce bâtiment hors service ?' : 'Remettre ce bâtiment en service ?')} description={action.type === 'supprimer' ? 'La suppression est définitive et n’est autorisée que si aucun lot n’a jamais été rattaché à ce bâtiment.' : 'Le bâtiment sera conservé dans l’historique. Il ne pourra pas accueillir de nouveau lot tant qu’il est hors service.'} action={action.type === 'supprimer' ? 'Supprimer' : 'Confirmer'} pending={lifecycle.isPending} error={lifecycle.error instanceof Error ? lifecycle.error.message : null} onClose={() => setAction(null)} onConfirm={async () => { try { if (action.type === 'supprimer') await lifecycle.mutateAsync({ path: `/batiments/${action.batiment.id}`, method: 'DELETE' }); else await lifecycle.mutateAsync({ path: `/batiments/${action.batiment.id}`, method: 'PATCH', body: { etat: action.batiment.etat === 'actif' ? 'hors_service' : 'actif' } }); setAction(null) } catch { /* erreur affichée */ } }} />}
     </div>
   )
 }

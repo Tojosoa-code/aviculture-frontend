@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Plus, Search } from 'lucide-react'
+import { Ban, Plus, Search } from 'lucide-react'
 import { Champ, CLASSE_CHAMP } from '../components/Champ'
+import { ActionDialog } from '../components/ActionDialog'
 import { Formulaire } from '../components/Formulaire'
 import { Modal } from '../components/Modal'
 import { Alerte, BoutonAction, Chargement, EtatVide, PageHeader } from '../components/PageHeader'
@@ -110,6 +111,8 @@ export function FinancesPage() {
   const [lotId, setLotId] = useState('')
   const [tri, setTri] = useState('date:desc')
   const [ouvert, setOuvert] = useState(false)
+  const [ecritureAAnnuler, setEcritureAAnnuler] = useState<{ id: number; libelle: string; annuleeAt?: string | null } | null>(null)
+  const annulation = useEnvoi()
 
   const params = new URLSearchParams({ page: String(page) })
   if (lotId) params.set('lot_id', lotId)
@@ -136,7 +139,7 @@ export function FinancesPage() {
 
   const nomLot = (id: number | null) => (lots.data?.data ?? []).find((l) => l.id === id)?.nom
 
-  const lignes: { id: number; libelle: string; detail: string; montant: number; date: string }[] =
+  const lignes: { id: number; libelle: string; detail: string; montant: number; date: string; annuleeAt?: string | null; motifAnnulation?: string | null }[] =
     vue === 'depenses'
       ? (depenses.data?.data ?? []).map((d) => ({
           id: d.id,
@@ -144,6 +147,8 @@ export function FinancesPage() {
           detail: `${libelle(d.categorie)}${nomLot(d.lot_id) ? ` · ${nomLot(d.lot_id)}` : ''}`,
           montant: d.montant,
           date: d.date,
+          annuleeAt: d.annulee_at,
+          motifAnnulation: d.motif_annulation,
         }))
       : (recettes.data?.data ?? []).map((r) => ({
           id: r.id,
@@ -151,6 +156,8 @@ export function FinancesPage() {
           detail: `${libelle(r.source)}${nomLot(r.lot_id) ? ` · ${nomLot(r.lot_id)}` : ''}`,
           montant: r.montant,
           date: r.date,
+          annuleeAt: r.annulee_at,
+          motifAnnulation: r.motif_annulation,
         }))
 
   return (
@@ -238,16 +245,18 @@ export function FinancesPage() {
 
         <ul className="divide-line">
           {lignes.map((l) => (
-            <li key={l.id} className="flex items-center gap-3 px-4 py-3">
+            <li key={l.id} className={`flex items-center gap-3 px-4 py-3 ${l.annuleeAt ? 'opacity-60' : ''}`}>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{l.libelle}</p>
+                <p className="truncate text-sm font-medium">{l.libelle} {l.annuleeAt && <span className="pill pill-late ml-1">Annulée</span>}</p>
                 <p className="truncate text-xs text-wool">
                   {formatJourCourt(l.date)} · {l.detail}
                 </p>
+                {l.annuleeAt && l.motifAnnulation && <p className="mt-1 text-xs text-[#a84436]">Motif : {l.motifAnnulation}</p>}
               </div>
-              <span className="num whitespace-nowrap text-sm font-medium" style={{ color: vue === 'recettes' ? 'var(--pasture)' : undefined }}>
+              <span className={`num whitespace-nowrap text-sm font-medium ${l.annuleeAt ? 'line-through' : ''}`} style={{ color: vue === 'recettes' ? 'var(--pasture)' : undefined }}>
                 {vue === 'recettes' ? '+' : '−'} {formatMontant(l.montant)}
               </span>
+              {!l.annuleeAt && <button type="button" onClick={() => setEcritureAAnnuler(l)} title="Annuler cette écriture" aria-label={`Annuler ${l.libelle}`} className="btn-quiet grid h-7 w-7 place-items-center rounded-lg text-[#a84436]"><Ban className="h-3.5 w-3.5"/></button>}
             </li>
           ))}
         </ul>
@@ -256,6 +265,7 @@ export function FinancesPage() {
       </div>
 
       {ouvert && <Ecriture vue={vue} onClose={() => setOuvert(false)} />}
+      {ecritureAAnnuler && <ActionDialog titre="Annuler cette écriture financière ?" description="L’écriture restera visible dans l’historique pour la traçabilité, mais elle sera exclue des totaux et du calcul de marge." action="Annuler l’écriture" requiresReason pending={annulation.isPending} error={annulation.error instanceof Error ? annulation.error.message : null} onClose={() => setEcritureAAnnuler(null)} onConfirm={async (motif) => { try { const base = vue === 'depenses' ? '/depenses' : '/recettes'; await annulation.mutateAsync({ path: `${base}/${ecritureAAnnuler.id}/annuler`, method: 'PATCH', body: { motif } }); setEcritureAAnnuler(null) } catch { /* erreur affichée */ } }} />}
     </div>
   )
 }

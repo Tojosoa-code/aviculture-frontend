@@ -8,4 +8,5 @@ export const ETAT_VACCINATION: Record<
   fait_en_retard: { label: 'Faite en retard', color: 'var(--yolk)', pill: 'pill-soon' },
   en_retard: { label: 'En retard', color: 'var(--comb)', pill: 'pill-late' },
   a_venir: { label: 'À venir', color: 'var(--wool)', pill: 'pill-idle' },
+  annule: { label: 'Annulée', color: 'var(--wool)', pill: 'pill-idle' },
 }

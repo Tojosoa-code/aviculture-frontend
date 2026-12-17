@@ -5,6 +5,7 @@ export interface User {
   name: string
   email: string
   role: Role
+  actif: boolean
   exploitation_id: number
   exploitation?: string | null
 }
@@ -45,10 +46,11 @@ export interface Lot {
   effectif_initial: number
   type_production: 'chair' | 'ponte' | string
   statut: string
+  peut_cloturer?: boolean
   batiment?: { id: number; nom: string }
 }
 
-export type EtatVaccination = 'a_venir' | 'en_retard' | 'fait' | 'fait_en_retard'
+export type EtatVaccination = 'a_venir' | 'en_retard' | 'fait' | 'fait_en_retard' | 'annule'
 
 export interface Vaccination {
   id: number
@@ -59,6 +61,7 @@ export interface Vaccination {
   date_realisee: string | null
   statut: string
   etat: EtatVaccination
+  peut_annuler?: boolean
 }
 
 export interface MouvementStock {
@@ -67,6 +70,7 @@ export interface MouvementStock {
   type: 'stock_initial' | 'entree' | 'sortie' | 'consommation' | string
   quantite: number
   date: string
+  annulation_de_id?: number | null
   activite?: { type: string; description: string | null; lot: string | null } | null
 }
 
@@ -77,6 +81,8 @@ export interface Intrant {
   unite: string
   quantite_disponible: number
   seuil_minimum: number
+  actif: boolean
+  peut_supprimer?: boolean
 }
 
 export interface Batiment {
@@ -86,6 +92,7 @@ export interface Batiment {
   capacite: number
   etat: 'actif' | 'hors_service'
   lot_actif?: string | null
+  peut_supprimer?: boolean
 }
 
 export interface Utilisateur {
@@ -93,6 +100,7 @@ export interface Utilisateur {
   name: string
   email: string
   role: Role
+  actif: boolean
 }
 
 export interface Activite {
@@ -103,6 +111,9 @@ export interface Activite {
   description: string | null
   cout: number
   par?: string
+  annulee_at?: string | null
+  motif_annulation?: string | null
+  peut_annuler?: boolean
 }
 
 export interface Production {
@@ -112,6 +123,8 @@ export interface Production {
   nature: string
   quantite: number
   unite: string
+  annulee_at?: string | null
+  motif_annulation?: string | null
 }
 
 export interface Depense {
@@ -121,6 +134,8 @@ export interface Depense {
   libelle: string
   montant: number
   categorie: string
+  annulee_at?: string | null
+  motif_annulation?: string | null
 }
 
 export interface Recette {
@@ -130,6 +145,8 @@ export interface Recette {
   libelle: string
   montant: number
   source: string
+  annulee_at?: string | null
+  motif_annulation?: string | null
 }
 
 export interface NotificationItem {

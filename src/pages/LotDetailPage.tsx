@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, Plus } from 'lucide-react'
+import { Archive, ArrowLeft, Check, Plus, XCircle } from 'lucide-react'
 import { useAuth } from '../auth/useAuth'
 import { Champ, CLASSE_CHAMP } from '../components/Champ'
+import { ActionDialog } from '../components/ActionDialog'
 import { Formulaire } from '../components/Formulaire'
 import { LotHero } from '../components/LotHero'
 import { Modal } from '../components/Modal'
@@ -28,7 +29,7 @@ function ProgrammerVaccin({ lot, onClose }: { lot: Lot; onClose: () => void }) {
   const [intrantId, setIntrantId] = useState('')
   const [age, setAge] = useState('')
   const erreur = envoi.error ? lireErreur(envoi.error) : null
-  const vaccins = (intrants.data?.data ?? []).filter((i) => i.categorie === 'vaccin')
+  const vaccins = (intrants.data?.data ?? []).filter((i) => i.categorie === 'vaccin' && i.actif)
 
   async function soumettre() {
     try {
@@ -100,16 +101,19 @@ function RealiserVaccin({ vaccination, onClose }: { vaccination: Vaccination; on
 
 function Vaccinations({ lot }: { lot: Lot }) {
   const { user } = useAuth()
+  const peutGerer = peutGererLots(user?.role)
   const donnees = useApiData<Collection<Vaccination>>(`/lots/${lot.id}/vaccinations`)
   const [programmer, setProgrammer] = useState(false)
   const [aRealiser, setARealiser] = useState<Vaccination | null>(null)
+  const [aAnnuler, setAAnnuler] = useState<Vaccination | null>(null)
+  const annulation = useEnvoi()
   const liste = donnees.data?.data ?? []
 
   return (
     <section className="surface overflow-hidden rounded-xl">
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <h2 className="t-section">Vaccinations</h2>
-        {peutGererLots(user?.role) && (
+        {peutGererLots(user?.role) && lot.statut === 'en_cours' && (
           <BoutonAction onClick={() => setProgrammer(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             Programmer
@@ -134,12 +138,14 @@ function Vaccinations({ lot }: { lot: Lot }) {
                 </p>
               </div>
               <span className={`pill ${etat.pill}`}>{etat.label}</span>
-              {!v.date_realisee && (
+              {!v.date_realisee && v.statut !== 'annule' && (
                 <button type="button" onClick={() => setARealiser(v)} className="btn-quiet inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium">
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
                   Réaliser
                 </button>
               )}
+              {v.statut === 'annule' && <span className="pill pill-idle">Annulée</span>}
+              {peutGerer && v.peut_annuler && <button type="button" onClick={() => setAAnnuler(v)} className="btn-quiet inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs"><XCircle className="h-3.5 w-3.5"/> Annuler</button>}
             </li>
           )
         })}
@@ -147,6 +153,7 @@ function Vaccinations({ lot }: { lot: Lot }) {
 
       {programmer && <ProgrammerVaccin lot={lot} onClose={() => setProgrammer(false)} />}
       {aRealiser && <RealiserVaccin vaccination={aRealiser} onClose={() => setARealiser(null)} />}
+      {aAnnuler && <ActionDialog titre="Annuler cette vaccination ?" description="La programmation sera conservée dans l’historique avec le statut annulé. Une vaccination déjà réalisée et signée ne peut pas être annulée." action="Confirmer l’annulation" pending={annulation.isPending} error={annulation.error instanceof Error ? annulation.error.message : null} onClose={() => setAAnnuler(null)} onConfirm={async () => { try { await annulation.mutateAsync({ path: `/vaccinations/${aAnnuler.id}/annuler`, method: 'PATCH' }); setAAnnuler(null) } catch { /* erreur affichée */ } }} />}
     </section>
   )
 }
@@ -160,7 +167,7 @@ function NouvelleActivite({ lot, onClose }: { lot: Lot; onClose: () => void }) {
   const envoi = useEnvoi()
   const [form, setForm] = useState({ type: 'alimentation', date: aujourdhuiISO(), description: '', cout: '', intrant_id: '', quantite: '' })
   const erreur = envoi.error ? lireErreur(envoi.error) : null
-  const consommables = (intrants.data?.data ?? []).filter((i) => i.categorie !== 'vaccin')
+  const consommables = (intrants.data?.data ?? []).filter((i) => i.categorie !== 'vaccin' && i.actif)
   const maj = (champ: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [champ]: e.target.value }))
 
   async function soumettre() {
@@ -223,8 +230,12 @@ function NouvelleActivite({ lot, onClose }: { lot: Lot; onClose: () => void }) {
 }
 
 function Activites({ lot }: { lot: Lot }) {
+  const { user } = useAuth()
+  const peutGerer = peutGererLots(user?.role)
   const [page, setPage] = useState(1)
   const [ouvert, setOuvert] = useState(false)
+  const [aAnnuler, setAAnnuler] = useState<Activite | null>(null)
+  const annulation = useEnvoi()
   const donnees = useApiData<Paginated<Activite>>(`/lots/${lot.id}/activites?page=${page}`)
   const liste = donnees.data?.data ?? []
 
@@ -232,10 +243,10 @@ function Activites({ lot }: { lot: Lot }) {
     <section className="surface overflow-hidden rounded-xl">
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <h2 className="t-section">Activités</h2>
-        <BoutonAction onClick={() => setOuvert(true)}>
+        {lot.statut === 'en_cours' && <BoutonAction onClick={() => setOuvert(true)}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           Ajouter
-        </BoutonAction>
+        </BoutonAction>}
       </div>
 
       <Alerte message={donnees.error} />
@@ -244,22 +255,25 @@ function Activites({ lot }: { lot: Lot }) {
 
       <ul className="divide-line border-t border-[rgba(30,43,40,0.08)]">
         {liste.map((a) => (
-          <li key={a.id} className="flex items-center gap-3 px-4 py-3">
+          <li key={a.id} className={`flex items-center gap-3 px-4 py-3 ${a.annulee_at ? 'opacity-60' : ''}`}>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{libelle(a.type)}</p>
+              <p className="truncate text-sm font-medium">{libelle(a.type)} {a.annulee_at && <span className="pill pill-late ml-1">Annulée</span>}</p>
               <p className="truncate text-xs text-wool">
                 {formatJourCourt(a.date)}
                 {a.par ? ` · ${a.par}` : ''}
                 {a.description ? ` · ${a.description}` : ''}
               </p>
+              {a.annulee_at && a.motif_annulation && <p className="mt-1 text-xs text-[#a84436]">Motif : {a.motif_annulation}</p>}
             </div>
             {a.cout > 0 && <span className="num text-[13px] text-wool">{formatMontant(a.cout)}</span>}
+            {peutGerer && a.peut_annuler && <button type="button" onClick={() => setAAnnuler(a)} className="btn-quiet inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs"><XCircle className="h-3.5 w-3.5"/> Annuler</button>}
           </li>
         ))}
       </ul>
 
       {donnees.data && <Pagination page={donnees.data.meta.current_page} derniere={donnees.data.meta.last_page} total={donnees.data.meta.total} onChange={setPage} />}
       {ouvert && <NouvelleActivite lot={lot} onClose={() => setOuvert(false)} />}
+      {aAnnuler && <ActionDialog titre="Annuler cette activité ?" description="L’activité restera dans l’historique. Si elle a consommé un intrant, Laravel enregistrera un mouvement inverse pour restaurer la quantité." action="Annuler l’activité" requiresReason pending={annulation.isPending} error={annulation.error instanceof Error ? annulation.error.message : null} onClose={() => setAAnnuler(null)} onConfirm={async (motif) => { try { await annulation.mutateAsync({ path: `/activites/${aAnnuler.id}/annuler`, method: 'PATCH', body: { motif } }); setAAnnuler(null) } catch { /* erreur affichée */ } }} />}
     </section>
   )
 }
@@ -319,8 +333,12 @@ function NouvelleProduction({ lot, onClose }: { lot: Lot; onClose: () => void })
 }
 
 function Productions({ lot }: { lot: Lot }) {
+  const { user } = useAuth()
+  const peutGerer = peutGererLots(user?.role)
   const [page, setPage] = useState(1)
   const [ouvert, setOuvert] = useState(false)
+  const [aAnnuler, setAAnnuler] = useState<Production | null>(null)
+  const annulation = useEnvoi()
   const donnees = useApiData<Paginated<Production>>(`/lots/${lot.id}/productions?page=${page}`)
   const liste = donnees.data?.data ?? []
 
@@ -328,10 +346,10 @@ function Productions({ lot }: { lot: Lot }) {
     <section className="surface overflow-hidden rounded-xl">
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <h2 className="t-section">Production</h2>
-        <BoutonAction onClick={() => setOuvert(true)}>
+        {lot.statut === 'en_cours' && <BoutonAction onClick={() => setOuvert(true)}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           Ajouter
-        </BoutonAction>
+        </BoutonAction>}
       </div>
 
       <Alerte message={donnees.error} />
@@ -340,20 +358,23 @@ function Productions({ lot }: { lot: Lot }) {
 
       <ul className="divide-line border-t border-[rgba(30,43,40,0.08)]">
         {liste.map((p) => (
-          <li key={p.id} className="flex items-center gap-3 px-4 py-3">
+          <li key={p.id} className={`flex items-center gap-3 px-4 py-3 ${p.annulee_at ? 'opacity-60' : ''}`}>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{NATURES[p.nature]?.label ?? libelle(p.nature)}</p>
+              <p className="truncate text-sm font-medium">{NATURES[p.nature]?.label ?? libelle(p.nature)} {p.annulee_at && <span className="pill pill-late ml-1">Annulée</span>}</p>
               <p className="text-xs text-wool">{formatJourCourt(p.date)}</p>
+              {p.annulee_at && p.motif_annulation && <p className="mt-1 text-xs text-[#a84436]">Motif : {p.motif_annulation}</p>}
             </div>
             <span className="num text-sm">
               {formatNombre(p.quantite)} <span className="text-wool">{p.unite === 'pieces' ? 'pièces' : p.unite}</span>
             </span>
+            {peutGerer && !p.annulee_at && <button type="button" onClick={() => setAAnnuler(p)} className="btn-quiet inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs"><XCircle className="h-3.5 w-3.5"/> Annuler</button>}
           </li>
         ))}
       </ul>
 
       {donnees.data && <Pagination page={donnees.data.meta.current_page} derniere={donnees.data.meta.last_page} total={donnees.data.meta.total} onChange={setPage} />}
       {ouvert && <NouvelleProduction lot={lot} onClose={() => setOuvert(false)} />}
+      {aAnnuler && <ActionDialog titre="Annuler cet enregistrement de production ?" description="La quantité restera visible dans l’historique, mais sera marquée comme annulée. Elle n’est pas effacée." action="Annuler la production" requiresReason pending={annulation.isPending} error={annulation.error instanceof Error ? annulation.error.message : null} onClose={() => setAAnnuler(null)} onConfirm={async (motif) => { try { await annulation.mutateAsync({ path: `/productions/${aAnnuler.id}/annuler`, method: 'PATCH', body: { motif } }); setAAnnuler(null) } catch { /* erreur affichée */ } }} />}
     </section>
   )
 }
@@ -362,8 +383,12 @@ function Productions({ lot }: { lot: Lot }) {
 
 export function LotDetailPage() {
   const { id } = useParams()
+  const { user } = useAuth()
+  const peutGerer = peutGererLots(user?.role)
   const donnees = useApiData<{ data: Lot }>(id ? `/lots/${id}` : null)
   const [onglet, setOnglet] = useState<Onglet>('vaccinations')
+  const [confirmerCloture, setConfirmerCloture] = useState(false)
+  const cloture = useEnvoi()
   const lot = donnees.data?.data
 
   return (
@@ -381,6 +406,7 @@ export function LotDetailPage() {
       {lot && (
         <>
           <LotHero lot={lot} />
+          {peutGerer && lot.statut === 'en_cours' && <div className="flex justify-end"><button type="button" onClick={() => setConfirmerCloture(true)} className="btn-quiet inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold"><Archive className="h-4 w-4"/> Clôturer le lot</button></div>}
 
           <div className="seg" role="group" aria-label="Rubriques du lot">
             {(
@@ -399,6 +425,7 @@ export function LotDetailPage() {
           {onglet === 'vaccinations' && <Vaccinations lot={lot} />}
           {onglet === 'activites' && <Activites lot={lot} />}
           {onglet === 'production' && <Productions lot={lot} />}
+          {confirmerCloture && <ActionDialog titre="Clôturer ce lot ?" description="Le lot ne sera plus considéré comme actif. Les données et son historique seront conservés. Toutes les vaccinations programmées doivent d’abord être réalisées ou annulées." action="Clôturer le lot" pending={cloture.isPending} error={cloture.error instanceof Error ? cloture.error.message : null} onClose={() => setConfirmerCloture(false)} onConfirm={async () => { try { await cloture.mutateAsync({ path: `/lots/${lot.id}/cloturer`, method: 'PATCH' }); setConfirmerCloture(false) } catch { /* erreur affichée */ } }} />}
         </>
       )}
     </div>

@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeftRight, History, Package, Search, Syringe, Wheat } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeftRight, History, Package, Search, Syringe, Trash2, Wheat } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAuth } from '../auth/useAuth'
 import { MouvementModal } from '../components/MouvementModal'
+import { ActionDialog } from '../components/ActionDialog'
 import { Modal } from '../components/Modal'
 import { Pagination } from '../components/Pagination'
 import { Seo } from '../components/Seo'
 import { peutGererLots } from '../navigation'
 import { formatJourCourt, formatNombre, libelle } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
+import { useEnvoi } from '../lib/useEnvoi'
 import type { Collection, Intrant, MouvementStock, Paginated } from '../types'
 
 const ICONES: Record<string, LucideIcon> = {
@@ -50,7 +52,7 @@ function Niveau({ intrant }: { intrant: Intrant }) {
   )
 }
 
-function Ligne({ intrant, onMouvement, onHistorique }: { intrant: Intrant; onMouvement?: () => void; onHistorique: () => void }) {
+function Ligne({ intrant, onMouvement, onHistorique, onChangerEtat, onSupprimer }: { intrant: Intrant; onMouvement?: () => void; onHistorique: () => void; onChangerEtat?: () => void; onSupprimer?: () => void }) {
   const Icone = ICONES[intrant.categorie] ?? Package
   const critique = estCritique(intrant)
 
@@ -69,6 +71,11 @@ function Ligne({ intrant, onMouvement, onHistorique }: { intrant: Intrant; onMou
       </div>
 
       <div className="flex items-center gap-2 md:order-4">
+        {!intrant.actif && <span className="pill pill-idle">Archivé</span>}
+        {onChangerEtat && <button type="button" onClick={onChangerEtat} title={intrant.actif ? 'Archiver' : 'Réactiver'} aria-label={intrant.actif ? `Archiver ${intrant.nom}` : `Réactiver ${intrant.nom}`} className="btn-quiet grid h-7 w-7 place-items-center rounded-lg">
+          {intrant.actif ? <Archive className="h-3.5 w-3.5"/> : <ArchiveRestore className="h-3.5 w-3.5"/>}
+        </button>}
+        {onSupprimer && <button type="button" onClick={onSupprimer} title="Supprimer l’intrant sans historique" aria-label={`Supprimer ${intrant.nom}`} className="btn-quiet grid h-7 w-7 place-items-center rounded-lg text-[#a84436]"><Trash2 className="h-3.5 w-3.5"/></button>}
         <span className={`pill ${critique ? 'pill-late' : 'pill-ok'}`}>
           {critique ? 'Sous le seuil' : 'Normal'}
         </span>
@@ -108,7 +115,7 @@ function HistoriqueMouvements({ intrant, onClose }: { intrant: Intrant; onClose:
     {mouvements.error && <p role="alert" className="pill-late mb-3 rounded-lg px-3 py-2 text-xs">{mouvements.error}</p>}
     {mouvements.loading && <div className="h-20 animate-pulse rounded-lg bg-[#1e2b28]/[0.05]"/>}
     {!mouvements.loading && liste.length === 0 && <p className="py-6 text-center text-sm text-wool">Aucun mouvement enregistré.</p>}
-    <ul className="divide-line">{liste.map((m) => <li key={m.id} className="flex items-center gap-3 py-3"><span className={`pill ${m.type === 'entree' || m.type === 'stock_initial' ? 'pill-ok' : 'pill-soon'}`}>{libelle(m.type)}</span><div className="min-w-0 flex-1"><p className="text-sm font-medium">{formatJourCourt(m.date)}</p><p className="truncate text-xs text-wool">{m.activite?.description ?? m.activite?.lot ?? 'Mouvement de stock'}</p></div><strong className="num text-sm">{formatNombre(m.quantite)} {intrant.unite}</strong></li>)}</ul>
+    <ul className="divide-line">{liste.map((m) => <li key={m.id} className="flex items-center gap-3 py-3"><span className={`pill ${m.type === 'entree' || m.type === 'stock_initial' ? 'pill-ok' : 'pill-soon'}`}>{libelle(m.type)}</span><div className="min-w-0 flex-1"><p className="text-sm font-medium">{formatJourCourt(m.date)}</p><p className="truncate text-xs text-wool">{m.annulation_de_id ? `Mouvement inverse du n°${m.annulation_de_id}` : (m.activite?.description ?? m.activite?.lot ?? 'Mouvement de stock')}</p></div><strong className="num text-sm">{formatNombre(m.quantite)} {intrant.unite}</strong></li>)}</ul>
     {mouvements.data && <Pagination page={mouvements.data.meta.current_page} derniere={mouvements.data.meta.last_page} total={mouvements.data.meta.total} onChange={setPage}/>}
   </Modal>
 }
@@ -119,11 +126,14 @@ export function StocksPage() {
   const [seulementCritiques, setSeulementCritiques] = useState(false)
   const [choisi, setChoisi] = useState<Intrant | null>(null)
   const [historique, setHistorique] = useState<Intrant | null>(null)
+  const [action, setAction] = useState<{ type: 'etat' | 'supprimer'; intrant: Intrant } | null>(null)
+  const lifecycle = useEnvoi()
+  const [filtreEtat, setFiltreEtat] = useState<'tous' | 'actifs' | 'archives'>('actifs')
   const { user } = useAuth()
   const peutBouger = peutGererLots(user?.role)
 
   const intrants = useMemo(() => data?.data ?? [], [data])
-  const nombreCritiques = intrants.filter(estCritique).length
+  const nombreCritiques = intrants.filter((intrant) => intrant.actif && estCritique(intrant)).length
 
   const visibles = useMemo(() => {
     const terme = recherche.trim().toLowerCase()
@@ -131,9 +141,10 @@ export function StocksPage() {
     return intrants.filter(
       (intrant) =>
         (!terme || intrant.nom.toLowerCase().includes(terme)) &&
+        (filtreEtat === 'tous' || (filtreEtat === 'actifs' ? intrant.actif : !intrant.actif)) &&
         (!seulementCritiques || estCritique(intrant)),
     )
-  }, [intrants, recherche, seulementCritiques])
+  }, [intrants, recherche, seulementCritiques, filtreEtat])
 
   return (
     <div className="space-y-5">
@@ -166,6 +177,12 @@ export function StocksPage() {
           />
         </div>
 
+        <div className="seg" role="group" aria-label="État des intrants">
+          <button type="button" aria-pressed={filtreEtat === 'actifs'} onClick={() => setFiltreEtat('actifs')}>Actifs</button>
+          <button type="button" aria-pressed={filtreEtat === 'archives'} onClick={() => setFiltreEtat('archives')}>Archivés</button>
+          <button type="button" aria-pressed={filtreEtat === 'tous'} onClick={() => setFiltreEtat('tous')}>Tous</button>
+        </div>
+
         <div className="seg" role="group" aria-label="Filtrer les intrants">
           <button type="button" aria-pressed={!seulementCritiques} onClick={() => setSeulementCritiques(false)}>
             Tous
@@ -196,13 +213,14 @@ export function StocksPage() {
 
         <ul className="divide-line">
           {visibles.map((intrant) => (
-            <Ligne key={intrant.id} intrant={intrant} onMouvement={peutBouger ? () => setChoisi(intrant) : undefined} onHistorique={() => setHistorique(intrant)} />
+            <Ligne key={intrant.id} intrant={intrant} onMouvement={peutBouger && intrant.actif ? () => setChoisi(intrant) : undefined} onHistorique={() => setHistorique(intrant)} onChangerEtat={peutBouger ? () => setAction({ type: 'etat', intrant }) : undefined} onSupprimer={peutBouger && intrant.peut_supprimer ? () => setAction({ type: 'supprimer', intrant }) : undefined} />
           ))}
         </ul>
       </div>
 
       {choisi && <MouvementModal intrant={choisi} onClose={() => setChoisi(null)} />}
       {historique && <HistoriqueMouvements intrant={historique} onClose={() => setHistorique(null)} />}
+      {action && <ActionDialog titre={action.type === 'supprimer' ? 'Supprimer cet intrant ?' : (action.intrant.actif ? 'Archiver cet intrant ?' : 'Réactiver cet intrant ?')} description={action.type === 'supprimer' ? 'La suppression définitive est uniquement possible si le stock est à zéro et qu’aucun mouvement ni vaccination ne référence cet intrant.' : 'Un intrant archivé reste visible dans l’historique, mais ne peut plus être utilisé dans une nouvelle consommation ou programmation.'} action={action.type === 'supprimer' ? 'Supprimer' : 'Confirmer'} pending={lifecycle.isPending} error={lifecycle.error instanceof Error ? lifecycle.error.message : null} onClose={() => setAction(null)} onConfirm={async () => { try { if (action.type === 'supprimer') await lifecycle.mutateAsync({ path: `/intrants/${action.intrant.id}`, method: 'DELETE' }); else await lifecycle.mutateAsync({ path: `/intrants/${action.intrant.id}`, method: 'PATCH', body: { actif: !action.intrant.actif } }); setAction(null) } catch { /* erreur affichée */ } }} />}
     </div>
   )
 }

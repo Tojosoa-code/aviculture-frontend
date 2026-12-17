@@ -3,7 +3,7 @@ import { api } from './api'
 
 interface Envoi {
   path: string
-  method?: 'POST' | 'PATCH'
+  method?: 'POST' | 'PATCH' | 'DELETE'
   body?: unknown
 }
 

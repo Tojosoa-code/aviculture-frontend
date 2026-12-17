@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { Pencil, Plus } from 'lucide-react'
+import { Power, PowerOff, Pencil, Plus } from 'lucide-react'
 import { Champ, CLASSE_CHAMP } from '../components/Champ'
+import { ActionDialog } from '../components/ActionDialog'
 import { Formulaire } from '../components/Formulaire'
 import { Modal } from '../components/Modal'
 import { Alerte, BoutonAction, Chargement, EtatVide, PageHeader } from '../components/PageHeader'
 import { Seo } from '../components/Seo'
 import { lireErreur } from '../lib/erreurs'
+import { useAuth } from '../auth/useAuth'
 import { useApiData } from '../lib/useApiData'
 import { useEnvoi } from '../lib/useEnvoi'
 import type { Collection, Role, Utilisateur } from '../types'
@@ -72,7 +74,10 @@ function FormulaireUtilisateur({ utilisateur, onClose }: { utilisateur: Utilisat
 }
 
 export function UtilisateursPage() {
+  const { user } = useAuth()
   const donnees = useApiData<Collection<Utilisateur>>('/utilisateurs')
+  const lifecycle = useEnvoi()
+  const [cibleAction, setCibleAction] = useState<Utilisateur | null>(null)
   const [edition, setEdition] = useState<Utilisateur | 'nouveau' | null>(null)
   const liste = donnees.data?.data ?? []
 
@@ -106,6 +111,8 @@ export function UtilisateursPage() {
                 <p className="truncate text-xs text-wool">{u.email}</p>
               </div>
               <span className="pill pill-idle">{ROLES.find((r) => r.valeur === u.role)?.label}</span>
+              <span className={`pill ${u.actif ? 'pill-ok' : 'pill-late'}`}>{u.actif ? 'Actif' : 'Désactivé'}</span>
+              {user?.id !== u.id && <button type="button" onClick={() => setCibleAction(u)} title={u.actif ? 'Désactiver le compte' : 'Réactiver le compte'} aria-label={u.actif ? `Désactiver ${u.name}` : `Réactiver ${u.name}`} className="btn-quiet grid h-7 w-7 place-items-center rounded-lg">{u.actif ? <PowerOff className="h-3.5 w-3.5"/> : <Power className="h-3.5 w-3.5"/>}</button>}
               <button type="button" onClick={() => setEdition(u)} aria-label={`Modifier ${u.name}`} className="btn-quiet grid h-7 w-7 place-items-center rounded-lg">
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -115,6 +122,7 @@ export function UtilisateursPage() {
       </div>
 
       {edition && <FormulaireUtilisateur utilisateur={edition === 'nouveau' ? null : edition} onClose={() => setEdition(null)} />}
+      {cibleAction && <ActionDialog titre={cibleAction.actif ? 'Désactiver ce compte ?' : 'Réactiver ce compte ?'} description={cibleAction.actif ? 'L’utilisateur ne pourra plus se connecter. Ses historiques et opérations restent conservés. Ses sessions et jetons actuels seront révoqués.' : 'L’utilisateur pourra de nouveau se connecter avec ses identifiants.'} action={cibleAction.actif ? 'Désactiver' : 'Réactiver'} pending={lifecycle.isPending} error={lifecycle.error instanceof Error ? lifecycle.error.message : null} onClose={() => setCibleAction(null)} onConfirm={async () => { try { await lifecycle.mutateAsync({ path: `/utilisateurs/${cibleAction.id}`, method: 'PATCH', body: { actif: !cibleAction.actif } }); setCibleAction(null) } catch { /* erreur affichée */ } }} />}
     </div>
   )
 }
